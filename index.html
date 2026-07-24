@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Y Messenger</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background-color: #0b141a; color: #e9edef; height: 100vh; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+        .phone-container { width: 100%; height: 100%; max-width: 480px; background-color: #0b141a; display: flex; flex-direction: column; position: relative; overflow: hidden; box-shadow: 0 0 20px rgba(0,0,0,0.5); }
+        .auth-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: #0b141a; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 30px; z-index: 50; text-align: center; }
+        .auth-screen.hidden { display: none; }
+        .auth-logo { width: 80px; height: 80px; background: linear-gradient(135deg, #25d366, #128c7e); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 40px; color: white; margin-bottom: 20px; }
+        .auth-input { width: 100%; background-color: #2a3942; border: none; border-radius: 8px; padding: 14px; color: #e9edef; font-size: 18px; outline: none; margin-bottom: 15px; text-align: center; letter-spacing: 2px; direction: ltr; }
+        .auth-btn { width: 100%; background-color: #00a884; border: none; border-radius: 8px; padding: 14px; color: white; font-size: 16px; font-weight: bold; cursor: pointer; }
+        .app-header { background-color: #1f2c34; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; z-index: 10; }
+        .brand { display: flex; align-items: center; gap: 10px; }
+        .brand-logo { width: 38px; height: 38px; background: linear-gradient(135deg, #25d366, #128c7e); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; color: white; }
+        .brand-title { font-size: 20px; font-weight: bold; color: #25d366; }
+        .screen { flex: 1; display: flex; flex-direction: column; overflow-y: auto; background-color: #111b21; }
+        .chat-item { display: flex; align-items: center; padding: 12px 16px; border-bottom: 1px solid #202c33; cursor: pointer; }
+        .avatar { width: 50px; height: 50px; border-radius: 50%; background-color: #128c7e; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: bold; color: white; margin-left: 15px; }
+        .chat-details { flex: 1; }
+        .chat-name { font-size: 16px; font-weight: 600; color: #e9edef; }
+        .chat-last-msg { font-size: 14px; color: #8696a0; }
+        .chat-window { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-color: #0b141a; display: flex; flex-direction: column; transform: translateX(100%); transition: transform 0.3s ease; z-index: 20; }
+        .chat-window.active { transform: translateX(0); }
+        .chat-window-header { background-color: #1f2c34; padding: 10px 15px; display: flex; align-items: center; gap: 12px; }
+        .back-btn { background: none; border: none; color: #00a884; font-size: 24px; cursor: pointer; }
+        .messages-area { flex: 1; padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+        .message { max-width: 80%; padding: 8px 12px; border-radius: 7.5px; font-size: 14.5px; word-wrap: break-word; }
+        .message.sent { background-color: #005c4b; align-self: flex-start; color: #e9edef; }
+        .message.received { background-color: #202c33; align-self: flex-end; color: #e9edef; }
+        .chat-input-bar { background-color: #1f2c34; padding: 8px 12px; display: flex; align-items: center; gap: 10px; }
+        .chat-input-bar input { flex: 1; background-color: #2a3942; border: none; border-radius: 24px; padding: 11px 16px; color: #e9edef; outline: none; }
+        .send-btn { background-color: #00a884; border: none; width: 42px; height: 42px; border-radius: 50%; color: white; cursor: pointer; font-size: 18px; }
+    </style>
+</head>
+<body>
+
+<div class="phone-container">
+    <!-- شاشة التحقق -->
+    <div class="auth-screen" id="phoneScreen">
+        <div class="auth-logo">Y</div>
+        <h2>أهلاً بك في Y Messenger</h2>
+        <p>أدخل رقم هاتفك للبدء</p>
+        <input type="tel" id="phoneInput" class="auth-input" placeholder="+20 010xxxxxxxx">
+        <button class="auth-btn" onclick="login()">دخول</button>
+    </div>
+
+    <!-- الشريط الرئيسي -->
+    <div class="app-header">
+        <div class="brand">
+            <div class="brand-logo">Y</div>
+            <div class="brand-title">Y Messenger</div>
+        </div>
+        <div style="font-size: 11px; color: #00a884;" id="serverStatus">🔒 جاري الاتصال...</div>
+    </div>
+
+    <!-- قائمة المحادثات -->
+    <div class="screen">
+        <div class="chat-item" onclick="openChat('خادم Erlang المركزي')">
+            <div class="avatar">Y</div>
+            <div class="chat-details">
+                <div class="chat-name">خادم Erlang المركزي</div>
+                <div class="chat-last-msg">قناة الاتصال المباشر عبر الشبكة</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة المحادثة -->
+    <div class="chat-window" id="chatWindow">
+        <div class="chat-window-header">
+            <button class="back-btn" onclick="closeChat()">➜</button>
+            <div class="chat-name" id="activeChatName">اسم المحادثة</div>
+        </div>
+        <div class="messages-area" id="messagesArea"></div>
+        <div class="chat-input-bar">
+            <input type="text" id="msgInput" placeholder="اكتب رسالة..." onkeypress="handleKey(event)">
+            <button class="send-btn" onclick="sendMsg()">➤</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let userPhone = localStorage.getItem('y_phone');
+    let socket;
+
+    if(userPhone) {
+        document.getElementById('phoneScreen').classList.add('hidden');
+        initSocketConnection();
+    }
+
+    function login() {
+        const phone = document.getElementById('phoneInput').value;
+        if(phone) {
+            localStorage.setItem('y_phone', phone);
+            userPhone = phone;
+            document.getElementById('phoneScreen').classList.add('hidden');
+            initSocketConnection();
+        }
+    }
+
+    function initSocketConnection() {
+        // الاتصال المباشر بسيرفر Erlang عبر IP الخاص بجهازك على الشبكة المحلية
+        socket = new WebSocket('ws://192.168.1.8:8080');
+
+        socket.onopen = function() {
+            document.getElementById('serverStatus').textContent = '🟢 متصل بسيرفر Erlang';
+        };
+
+        socket.onmessage = function(event) {
+            const area = document.getElementById('messagesArea');
+            const div = document.createElement('div');
+            div.className = 'message received';
+            div.textContent = event.data;
+            area.appendChild(div);
+            area.scrollTop = area.scrollHeight;
+        };
+
+        socket.onclose = function() {
+            document.getElementById('serverStatus').textContent = '🔴 انقطع الاتصال';
+        };
+
+        socket.onerror = function() {
+            document.getElementById('serverStatus').textContent = '⚠️ خطأ في الاتصال بالسيرفر';
+        };
+    }
+
+    function openChat(name) {
+        document.getElementById('activeChatName').textContent = name;
+        document.getElementById('chatWindow').classList.add('active');
+    }
+
+    function closeChat() {
+        document.getElementById('chatWindow').classList.remove('active');
+    }
+
+    function sendMsg() {
+        const input = document.getElementById('msgInput');
+        const text = input.value.trim();
+        if(!text) return;
+        
+        const area = document.getElementById('messagesArea');
+        const div = document.createElement('div');
+        div.className = 'message sent';
+        div.textContent = text;
+        area.appendChild(div);
+        
+        // إرسال الرسالة إلى سيرفر Erlang
+        if(socket && socket.readyState === WebSocket.OPEN) {
+            socket.send(text);
+        }
+
+        input.value = '';
+        area.scrollTop = area.scrollHeight;
+    }
+
+    function handleKey(e) {
+        if(e.key === 'Enter') sendMsg();
+    }
+</script>
+</body>
+</html>
